@@ -1,0 +1,33 @@
+name: Build Apple apps
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scheme: ExecutiveQueer-macOS
+            platform: macOS
+            destination: generic/platform=macOS
+          - scheme: ExecutiveQueer-iOS
+            platform: iOS
+            destination: generic/platform=iOS
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build release configuration
+        run: |
+          xcodebuild -project ExecutiveQueer.xcodeproj -scheme "${{ matrix.scheme }}" -configuration Release -destination "${{ matrix.destination }}" -derivedDataPath "$RUNNER_TEMP/eq" CODE_SIGNING_ALLOWED=NO build
+      - name: Package build output
+        run: |
+          mkdir -p "$RUNNER_TEMP/output"
+          app="$(find "$RUNNER_TEMP/eq/Build/Products" -maxdepth 3 -name 'Executive Queer.app' -print -quit)"
+          test -n "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$RUNNER_TEMP/output/Executive-Queer-${{ matrix.platform }}-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Executive-Queer-${{ matrix.platform }}-unsigned
+          path: ${{ runner.temp }}/output/*.zip
